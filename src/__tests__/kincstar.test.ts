@@ -47,6 +47,11 @@ describe('a Kincstár igazolásának ellenőrzése', () => {
     expect(await verifyViewerToken(await sign(anna), config, keys)).toEqual(anna)
   })
 
+  it('a Fegyvertár-fiók nélküli, külső látogatót is felismeri', async () => {
+    const viewer = await verifyViewerToken(await sign({ ...anna, state: 'kulso', sub: 'vendeg:12' }), config, keys)
+    expect(viewer).toMatchObject({ state: 'kulso', sub: 'vendeg:12' })
+  })
+
   it('a név hiánya nem hiba', async () => {
     const viewer = await verifyViewerToken(await sign({ state: 'munkatars', sub: 'munkatars:b@vikingo.hu', email: 'b@vikingo.hu' }), config, keys)
     expect(viewer).toMatchObject({ state: 'munkatars', name: '' })
@@ -97,6 +102,7 @@ describe('beállítás', () => {
 describe('próbalátogató helyi fejlesztéshez', () => {
   it('a választott állapotot adja', () => {
     expect(devViewer({ KINCSTAR_DEV_VIEWER: 'aktiv' })).toMatchObject({ state: 'aktiv' })
+    expect(devViewer({ KINCSTAR_DEV_VIEWER: 'kulso' })).toMatchObject({ state: 'kulso' })
     expect(devViewer({ KINCSTAR_DEV_VIEWER: 'munkatars' })).toMatchObject({ state: 'munkatars', sub: 'munkatars:proba@vikingo.hu' })
     expect(devViewer({ KINCSTAR_DEV_VIEWER: 'nevtelen' })).toEqual(ANONYMOUS)
   })
@@ -121,6 +127,7 @@ describe('zárt művelet', () => {
   it('névtelennél belépést, élő tagság nélkül tagságot kér', () => {
     expect(gate(ANONYMOUS)).toMatchObject({ ok: false, reason: 'belepes' })
     expect(gate({ ...anna, state: 'nem_aktiv' })).toMatchObject({ ok: false, reason: 'tagsag' })
+    expect(gate({ ...anna, state: 'kulso' })).toMatchObject({ ok: false, reason: 'tagsag' })
   })
 })
 
