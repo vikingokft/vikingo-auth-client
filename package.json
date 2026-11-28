@@ -1,7 +1,7 @@
 {
   "name": "@vikingokft/auth-client",
-  "version": "0.10.0",
-  "description": "Client library for vikingo-auth-server. Drop-in Google Workspace SSO for Next.js apps and Node CLIs.",
+  "version": "0.11.0",
+  "description": "Client library for vikingo-auth-server and the Kincstár. Drop-in Google Workspace SSO for Next.js apps and Node CLIs, plus member identity for Kincstár mini apps.",
   "type": "module",
   "sideEffects": false,
   "publishConfig": {
@@ -36,6 +36,14 @@
     "./edge": {
       "types": "./dist/edge/index.d.ts",
       "import": "./dist/edge/index.js"
+    },
+    "./kincstar": {
+      "types": "./dist/kincstar/index.d.ts",
+      "import": "./dist/kincstar/index.js"
+    },
+    "./kincstar/core": {
+      "types": "./dist/kincstar/core.d.ts",
+      "import": "./dist/kincstar/core.js"
     }
   },
   "scripts": {
