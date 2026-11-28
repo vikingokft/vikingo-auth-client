@@ -5,6 +5,7 @@ import {
   fetchFrame,
   fetchOffer,
   gate,
+  KINCSTAR_PATH_HEADER,
   KINCSTAR_VIEWER_HEADER,
   resolveKincstarConfig,
   verifyViewerToken,
@@ -18,6 +19,7 @@ import {
 export {
   ANONYMOUS,
   DEFAULT_KINCSTAR_URL,
+  KINCSTAR_PATH_HEADER,
   KINCSTAR_VIEWER_HEADER,
   gate,
   loginUrl,
@@ -68,11 +70,20 @@ export async function getOffer(options: KincstarConfig = {}): Promise<KincstarOf
 }
 
 /**
+ * Az aktuális oldal útvonala a Kincstár címe alatt (pl. `/mellekletek/logo`): ide tér vissza a tag belépés után.
+ * A Kincstár adja át a továbbított kérésben. Helyi fejlesztésnél nincs ilyen fejléc, ott a `fallback` érvényes.
+ */
+export async function currentPath(fallback = '/'): Promise<string> {
+  return (await headers()).get(KINCSTAR_PATH_HEADER) ?? fallback
+}
+
+/**
  * A Kincstár fejléce és lábléce. A mini app gyökér-elrendezése a tartalma köré teszi.
  *
- * @param returnPath Az aktuális oldal teljes útvonala a Kincstár címe alatt (pl. `/mellekletek/logo`).
+ * @param returnPath Ide hozza vissza a tagot a fejléc Belépés linkje. Alapból az aktuális oldal;
+ *   helyi fejlesztésnél add meg a mini app útvonalát (pl. `/mellekletek`).
  */
-export async function getFrame(returnPath: string, options: KincstarConfig = {}): Promise<KincstarFrame> {
+export async function getFrame(returnPath?: string, options: KincstarConfig = {}): Promise<KincstarFrame> {
   const viewer = await getViewer(options)
-  return fetchFrame(viewer.state, returnPath, resolveKincstarConfig(options))
+  return fetchFrame(viewer.state, await currentPath(returnPath), resolveKincstarConfig(options))
 }

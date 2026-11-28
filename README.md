@@ -213,7 +213,8 @@ import { getFrame, getOffer, loginUrl } from '@vikingokft/auth-client/kincstar'
 
 loginUrl('/mellekletek/logo')        // a Kincstár belépőoldala, innen ide tér vissza a tag
 await getOffer()                     // { title, text, button, url } | null, a látogató állapotához
-await getFrame('/mellekletek/logo')  // { css, header, footer }: a Kincstár fejléce és lábléce
+await getFrame()                     // { css, header, footer }: a Kincstár fejléce és lábléce
+await currentPath('/mellekletek')    // az aktuális oldal útvonala a Kincstár alatt, a visszatéréshez
 ```
 
 - **Ajánlat:** a szöveg és a link a Kincstárban él, árváltozáskor a mini apphoz nem kell nyúlni.

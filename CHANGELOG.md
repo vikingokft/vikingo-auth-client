@@ -10,7 +10,8 @@
   - `requireActive()`: tagoknak szóló művelet elejére; megmondja, továbbmehet-e a látogató, és ha nem, belépés vagy tagság hiányzik.
   - `loginUrl(vissza)`: a Kincstár belépőoldalának címe, ahonnan a tag ugyanoda tér vissza.
   - `getOffer()`: az aktuális ajánlat szövege és linkje a Kincstárból.
-  - `getFrame(vissza)`: a Kincstár fejléce és lábléce a mini app tartalma köré. Egy helyen él, a Kincstárban, így a menü változása minden mini appon azonnal megjelenik.
+  - `currentPath()`: az aktuális oldal útvonala a Kincstár címe alatt, a belépés utáni visszatéréshez.
+  - `getFrame()`: a Kincstár fejléce és lábléce a mini app tartalma köré. Egy helyen él, a Kincstárban, így a menü változása minden mini appon azonnal megjelenik.
   - Próbalátogató helyi fejlesztéshez: `KINCSTAR_DEV_VIEWER=aktiv` (élesben soha nem kapcsol be).
 - `@vikingokft/auth-client/kincstar/core`: ugyanez Next.js nélkül (ellenőrzés, kapu, lekérések), más futtatókörnyezethez és tesztekhez.
 

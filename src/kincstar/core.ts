@@ -13,6 +13,8 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose'
  */
 
 export const KINCSTAR_VIEWER_HEADER = 'x-kincstar-viewer'
+/** A Kincstár ebben adja át az eredeti kérés útvonalát (a mini app útvonalával együtt), a visszatéréshez. */
+export const KINCSTAR_PATH_HEADER = 'x-kincstar-path'
 export const DEFAULT_KINCSTAR_URL = 'https://kincstar.vikingo.hu'
 /** A keretben ennek a helyére kerül az aktuális oldal útvonala, hogy belépés után a tag ide térjen vissza. */
 export const RETURN_PLACEHOLDER = '__KINCSTAR_VISSZA__'
