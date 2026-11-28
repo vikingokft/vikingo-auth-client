@@ -163,7 +163,7 @@ Ez a rész nem a munkatársi belépéshez tartozik. A **Fegyvertár-tagoknak sz�
 
 ```bash
 KINCSTAR_APP=mellekletek      # a mini app azonosítója a Kincstár jegyzékében
-KINCSTAR_DEV_VIEWER=aktiv     # csak helyben: nevtelen | nem_aktiv | aktiv | munkatars
+KINCSTAR_DEV_VIEWER=aktiv     # csak helyben: nevtelen | kulso | nem_aktiv | aktiv | munkatars
 ```
 
 A `KINCSTAR_URL` alapból `https://kincstar.vikingo.hu`.
@@ -175,7 +175,7 @@ import { getViewer } from '@vikingokft/auth-client/kincstar'
 
 export default async function Page() {
   const viewer = await getViewer()
-  // viewer.state: 'nevtelen' | 'nem_aktiv' | 'aktiv' | 'munkatars'
+  // viewer.state: 'nevtelen' | 'kulso' | 'nem_aktiv' | 'aktiv' | 'munkatars'
   // belépett látogatónál: viewer.sub, viewer.email, viewer.name
 }
 ```
@@ -183,7 +183,8 @@ export default async function Page() {
 | Állapot | Ki |
 |---|---|
 | `nevtelen` | nincs belépve, vagy a mini app saját címét nyitotta meg a Kincstár megkerülésével |
-| `nem_aktiv` | belépett, de nincs élő Fegyvertár-tagsága |
+| `kulso` | belépett (igazolta az e-mail címét), de nincs Fegyvertár-fiókja; jellemzően vásárló |
+| `nem_aktiv` | van Fegyvertár-fiókja, de nincs élő tagsága |
 | `aktiv` | belépett aktív tag |
 | `munkatars` | Vikingo munkatárs, tagság nélkül is mindent elér |
 

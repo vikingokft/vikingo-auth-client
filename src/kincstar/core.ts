@@ -19,12 +19,19 @@ export const DEFAULT_KINCSTAR_URL = 'https://kincstar.vikingo.hu'
 /** A keretben ennek a helyére kerül az aktuális oldal útvonala, hogy belépés után a tag ide térjen vissza. */
 export const RETURN_PLACEHOLDER = '__KINCSTAR_VISSZA__'
 
-export type KincstarState = 'nevtelen' | 'nem_aktiv' | 'aktiv' | 'munkatars'
+/**
+ * - nevtelen: nincs belépve.
+ * - kulso: igazolta az e-mail címét, de nincs Fegyvertár-fiókja (pl. vásárló).
+ * - nem_aktiv: van Fegyvertár-fiókja, de nincs élő tagsága.
+ * - aktiv: aktív tag.
+ * - munkatars: Vikingo munkatárs.
+ */
+export type KincstarState = 'nevtelen' | 'kulso' | 'nem_aktiv' | 'aktiv' | 'munkatars'
 
 export type KincstarViewer =
   | { state: 'nevtelen' }
   | {
-      state: 'nem_aktiv' | 'aktiv' | 'munkatars'
+      state: 'kulso' | 'nem_aktiv' | 'aktiv' | 'munkatars'
       /**
        * Stabil azonosító: a tag Circle-azonosítója, vagy előtagos azonosító annál, akinek nincs
        * (`vendeg:…`, `munkatars:…`, előnézetben `elonezet:…`). A mini app ehhez kösse a saját adatait.
@@ -75,7 +82,7 @@ function getJwks(url: string) {
   return jwks
 }
 
-const KNOWN_STATES = new Set(['nem_aktiv', 'aktiv', 'munkatars'])
+const KNOWN_STATES = new Set(['kulso', 'nem_aktiv', 'aktiv', 'munkatars'])
 
 /**
  * A Kincstár igazolásának ellenőrzése: aláírás, kibocsátó, címzett (ez a mini app) és lejárat.
@@ -107,7 +114,7 @@ export async function verifyViewerToken(
 }
 
 /**
- * Próbalátogató helyi fejlesztéshez: `KINCSTAR_DEV_VIEWER=aktiv` (vagy `nem_aktiv`, `munkatars`, `nevtelen`).
+ * Próbalátogató helyi fejlesztéshez: `KINCSTAR_DEV_VIEWER=aktiv` (vagy `kulso`, `nem_aktiv`, `munkatars`, `nevtelen`).
  * Élesben soha nem kapcsol be, akkor sem, ha a változó véletlenül be van állítva.
  */
 export function devViewer(env: Env = process.env): KincstarViewer | null {
@@ -124,7 +131,7 @@ export function devViewer(env: Env = process.env): KincstarViewer | null {
 export type Gate =
   /** Aktív tag vagy munkatárs: a művelet elvégezhető. */
   | { ok: true; viewer: KnownViewer }
-  /** `belepes`: nincs belépve. `tagsag`: belépett, de nincs élő tagsága. */
+  /** `belepes`: nincs belépve. `tagsag`: belépett, de nincs élő tagsága (vagy Fegyvertár-fiókja sincs). */
   | { ok: false; reason: 'belepes' | 'tagsag'; viewer: KincstarViewer }
 
 /** Elérheti-e a látogató a tagoknak szóló műveletet. A munkatárs tagság nélkül is. */

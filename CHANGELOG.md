@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-28
+
+### Hozzáadva
+- **Ötödik látogató-állapot a Kincstár-készletben: `kulso`.** A Kincstár azt is belépteti, akinek nincs Fegyvertár-fiókja, ha egy eszköz szerint jár neki (pl. van számlája). Ő `kulso` állapotot kap: igazolt e-mail cím, tagság és Fegyvertár-fiók nélkül. A `requireActive()` nála `tagsag` okkal zár, az ajánlat a Fegyvertár bemutató oldalára visz.
+
+### Migráció
+A `0.11.0` a `kulso` állapotú látogatót névtelennek látja (az ismeretlen állapotú igazolást elutasítja), tehát régi készlettel sem ér el többet a kelleténél. Aki `switch`-csel vagy objektummal kezeli a `viewer.state` értékeit, vegye fel az új állapotot.
+
 ## [0.11.0] - 2026-11-28
 
 ### Hozzáadva
