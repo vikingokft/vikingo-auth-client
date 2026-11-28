@@ -6,7 +6,7 @@ Csomag: `@vikingokft/auth-client` (**public npm**, `registry.npmjs.org`, scope `
 
 ---
 
-## Három alcsomag
+## Alcsomagok
 
 `package.json` `exports` mező 3 entry pointot exportál:
 
@@ -16,6 +16,10 @@ Csomag: `@vikingokft/auth-client` (**public npm**, `registry.npmjs.org`, scope `
 | `@vikingokft/auth-client/next` | Next.js 14+ App/Pages Router | edge middleware + server components |
 | `@vikingokft/auth-client/edge` | Next.js NÉLKÜLI Vercel projekt, Cloudflare Worker, Deno Deploy | bármely Web API edge runtime |
 | `@vikingokft/auth-client/cli` | Node CLI eszközök | Node 20+ runtime, `node:http` localhost callback |
+| `@vikingokft/auth-client/kincstar` | **Kincstár mini appok** (Fegyvertár-tagok felismerése), Next.js | server components, route handlers, server actions |
+| `@vikingokft/auth-client/kincstar/core` | ugyanez Next.js nélkül | bárhol |
+
+A Kincstár-rész **független a munkatársi belépéstől**: nem a vikingoauth.hu-val beszél, hanem a Kincstár (`kincstar.vikingo.hu`) aláírt `x-kincstar-viewer` fejlécét ellenőrzi annak nyilvános kulcsával. Nincs benne süti és munkamenet. A `use` mezőt viselő igazolást (a Kincstár külső oldalakra szóló átlépése) szándékosan elutasítja.
 
 `next` peer dependency **opcionális** — CLI/edge appok nem húzzák be.
 
@@ -80,6 +84,9 @@ src/
   edge/
     index.ts                  public re-export
     middleware.ts             vikingoEdgeAuth() — standard Web Request → Response, lazy config
+  kincstar/
+    core.ts                   igazolás ellenőrzése, kapu, ajánlat és keret lekérése (Next nélkül)
+    index.ts                  getViewer, requireActive, getOffer, getFrame (next/headers)
   cli/
     index.ts                  requireSSO() — localhost callback (default port 53781), token cache ~/.vikingo/<appId>.json
 ```

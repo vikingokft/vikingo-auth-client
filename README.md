@@ -153,6 +153,74 @@ console.log(`Belépve mint ${user.email}`)
 
 Első futtatáskor böngésző nyílik Google SSO-ra, a token `~/.vikingo/<appId>.json`-ba mentődik (600 permission). Minden további futtatáskor a cache-ből veszi, és háttérben ellenőrzi a Workspace státuszt.
 
+## Kincstár mini appok: Fegyvertár-tagok felismerése
+
+Ez a rész nem a munkatársi belépéshez tartozik. A **Fegyvertár-tagoknak szóló** eszközökhöz való, amelyek a [Kincstár](https://github.com/vikingokft/site-kincstar-vikingo-hu) (`kincstar.vikingo.hu`) alatt élnek mini appként. A mini appban nincs belépés, munkamenet és süti: a Kincstár lépteti be a tagot, és minden kérésbe aláírt igazolást tesz arról, ki a látogató.
+
+Új mini apphoz a `vikingo-kincstar-template` sablonból indulj, abban mindez be van kötve.
+
+### Beállítás
+
+```bash
+KINCSTAR_APP=mellekletek      # a mini app azonosítója a Kincstár jegyzékében
+KINCSTAR_DEV_VIEWER=aktiv     # csak helyben: nevtelen | nem_aktiv | aktiv | munkatars
+```
+
+A `KINCSTAR_URL` alapból `https://kincstar.vikingo.hu`.
+
+### Ki a látogató?
+
+```ts
+import { getViewer } from '@vikingokft/auth-client/kincstar'
+
+export default async function Page() {
+  const viewer = await getViewer()
+  // viewer.state: 'nevtelen' | 'nem_aktiv' | 'aktiv' | 'munkatars'
+  // belépett látogatónál: viewer.sub, viewer.email, viewer.name
+}
+```
+
+| Állapot | Ki |
+|---|---|
+| `nevtelen` | nincs belépve, vagy a mini app saját címét nyitotta meg a Kincstár megkerülésével |
+| `nem_aktiv` | belépett, de nincs élő Fegyvertár-tagsága |
+| `aktiv` | belépett aktív tag |
+| `munkatars` | Vikingo munkatárs, tagság nélkül is mindent elér |
+
+A `sub` a stabil azonosító: ehhez kösd a mini app saját adatait, ne az e-mail címhez.
+
+### Tagoknak szóló művelet
+
+Az oldalak alapból nyilvánosak, a műveletet kell zárni, és mindig a szerveren:
+
+```ts
+'use server'
+import { requireActive } from '@vikingokft/auth-client/kincstar'
+
+export async function download(key: string) {
+  const access = await requireActive()
+  if (!access.ok) return { kind: access.reason } // 'belepes' | 'tagsag'
+  // access.viewer aktív tag vagy munkatárs
+}
+```
+
+A gomb elrejtése nem védelem: a zárás a `requireActive()` hívás.
+
+### Belépés, ajánlat, keret
+
+```ts
+import { getFrame, getOffer, loginUrl } from '@vikingokft/auth-client/kincstar'
+
+loginUrl('/mellekletek/logo')        // a Kincstár belépőoldala, innen ide tér vissza a tag
+await getOffer()                     // { title, text, button, url } | null, a látogató állapotához
+await getFrame('/mellekletek/logo')  // { css, header, footer }: a Kincstár fejléce és lábléce
+```
+
+- **Ajánlat:** a szöveg és a link a Kincstárban él, árváltozáskor a mini apphoz nem kell nyúlni.
+- **Keret:** a fejléc és a lábléc egy helyen él, a Kincstárban. Ha ott változik a menü, minden mini appon azonnal megváltozik. A mini app a kettő között szabad.
+
+Next.js nélkül (más futtatókörnyezet, tesztek) a `@vikingokft/auth-client/kincstar/core` adja ugyanezt: `verifyViewerToken`, `gate`, `fetchOffer`, `fetchFrame`.
+
 ## Hogyan működik
 
 ```

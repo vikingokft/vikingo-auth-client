@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-28
+
+### Hozzáadva
+- **Kincstár-készlet** (`@vikingokft/auth-client/kincstar`): a Fegyvertár-tagoknak szóló mini appok ebből tudják meg, ki a látogató. A mini app a `kincstar.vikingo.hu` alatt él, és a Kincstár minden kérésébe aláírt igazolást tesz a látogatóról; a mini appnak nincs saját belépése, munkamenete és sütije.
+  - `getViewer()`: a látogató állapota (`nevtelen`, `nem_aktiv`, `aktiv`, `munkatars`) és adatai, a Kincstár nyilvános kulcsával ellenőrizve. Hiányzó vagy hibás igazolásnál névtelen látogatót ad, hibát nem dob.
+  - `requireActive()`: tagoknak szóló művelet elejére; megmondja, továbbmehet-e a látogató, és ha nem, belépés vagy tagság hiányzik.
+  - `loginUrl(vissza)`: a Kincstár belépőoldalának címe, ahonnan a tag ugyanoda tér vissza.
+  - `getOffer()`: az aktuális ajánlat szövege és linkje a Kincstárból.
+  - `getFrame(vissza)`: a Kincstár fejléce és lábléce a mini app tartalma köré. Egy helyen él, a Kincstárban, így a menü változása minden mini appon azonnal megjelenik.
+  - Próbalátogató helyi fejlesztéshez: `KINCSTAR_DEV_VIEWER=aktiv` (élesben soha nem kapcsol be).
+- `@vikingokft/auth-client/kincstar/core`: ugyanez Next.js nélkül (ellenőrzés, kapu, lekérések), más futtatókörnyezethez és tesztekhez.
+
+### Migráció
+Nincs törő változás. A munkatársi belépés (`/next`, `/edge`, `/cli`) nem változott; aki a Kincstár-részt nem használja, annak a kódja be sem töltődik.
+
 ## [0.10.0] - 2026-06-23
 
 ### Hozzáadva
