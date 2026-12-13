@@ -59,8 +59,15 @@ export interface ResolvedKincstarConfig {
 
 type Env = Record<string, string | undefined>
 
+// Regex helyett ciklus: a `/\/+$/` hosszú, perjel-sorozatos bemeneten négyzetes idejű (CodeQL js/polynomial-redos).
+function kincstarUrl(options: KincstarConfig, env: Env): string {
+  let url = options.url ?? env.KINCSTAR_URL ?? DEFAULT_KINCSTAR_URL
+  while (url.endsWith('/')) url = url.slice(0, -1)
+  return url
+}
+
 export function resolveKincstarConfig(options: KincstarConfig = {}, env: Env = process.env): ResolvedKincstarConfig {
-  const url = (options.url ?? env.KINCSTAR_URL ?? DEFAULT_KINCSTAR_URL).replace(/\/+$/, '')
+  const url = kincstarUrl(options, env)
   const app = options.app ?? env.KINCSTAR_APP ?? ''
   if (!/^[a-z0-9-]{1,64}$/.test(app)) {
     throw new Error(
@@ -151,7 +158,7 @@ function safePath(path: string): string {
  * @param returnPath A teljes útvonal a Kincstár címe alatt, a mini app útvonalával együtt (pl. `/mellekletek/logo`).
  */
 export function loginUrl(returnPath: string, options: KincstarConfig = {}, env: Env = process.env): string {
-  const url = (options.url ?? env.KINCSTAR_URL ?? DEFAULT_KINCSTAR_URL).replace(/\/+$/, '')
+  const url = kincstarUrl(options, env)
   return `${url}/belepes?vissza=${encodeURIComponent(safePath(returnPath))}`
 }
 
