@@ -6,13 +6,15 @@ Ez a dokumentum pontosan leírja, hogyan köss be egy **belső vikingo eszközt*
 >
 > **v0.4.0 óta**: a `client_secret` opcionális (public client model). Vercel-en **0 per-project env var** kell — `VIKINGO_AUTH_APP_ID` is auto-detect-elt a `VERCEL_GIT_REPO_SLUG`-ból.
 >
+> **v0.13.0 (biztonsági frissítés)**: a 0.12.1-ig terjedő verziókban titok nélkül hamisítható volt a session-süti. Minden appot frissíts `^0.13.0`-ra. Kódváltozás nem kell, a felhasználóknak egyszer újra be kell lépniük. Next 16-on a middleware fájl neve `proxy.ts`.
+>
 > **v0.8.0 óta**: ha akarod, az app az első request-en automatikusan regisztrálódik a worker registry-jébe. Lásd lent: "Auto-register" lépés.
 
 Minden migráció **3 lépésre** épül:
 
 1. **Regisztráld az appot** a szerveren (callback URLs) — VAGY engedd, hogy auto-register intézze.
 2. **Telepítsd a `@vikingokft/auth-client` csomagot** (`npm install`, plain).
-3. **Készíts `middleware.ts`-t** a megfelelő runtime-hoz (Next.js / Vercel edge / CLI).
+3. **Készíts `proxy.ts`-t (Next 16) vagy `middleware.ts`-t (Next 14–15, edge)** a megfelelő runtime-hoz (Next.js / Vercel edge / CLI).
 
 Vercel-en **nem kell semmit beállítani per project**.
 

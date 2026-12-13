@@ -28,6 +28,12 @@ export interface Session {
   iat: number
   lastSyncedAt?: number
   /**
+   * The auth server's RS256-signed token the session was built from. The session cookie carries it
+   * and it is re-verified against the server's JWKS on every request, so a session cannot be forged
+   * without the server's private key.
+   */
+  token?: string
+  /**
    * True if the session belongs to a guest (external user invited via the auth server's
    * `/invite/redeem` flow), not a Workspace user. Guest sessions:
    *  - have `sub` of form `guest:<email>` (no Google sub)

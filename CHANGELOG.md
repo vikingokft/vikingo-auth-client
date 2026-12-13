@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-13
+
+### Biztonság
+- **Hamisítható session-süti javítva (súlyos).** Ha az appban nem volt `VIKINGO_AUTH_CLIENT_SECRET` (a public client modellben ez az alap), a süti aláíró kulcsa a `vikingo-auth:<appId>` szövegből jött. Az appId nyilvános, mert látszik a belépési linkben, így bárki belépés nélkül készíthetett érvényes sütit tetszőleges e-mail címmel. A jövőbeli `lastSyncedAt` miatt a `/sync` sem futott le, így a hamis munkamenet a letiltás után is élt. Mostantól a süti a szerver RS256-tal aláírt tokenjét hordozza, és az `unpackSession` minden kérésnél ellenőrzi a szerver nyilvános kulcsával (JWKS). Ehhez nem kell titkos kulcs és új beállítás sem.
+- A jövőbeli `lastSyncedAt` értéket a csomag eldobja, így a `/sync` nem kerülhető meg.
+- Hibás beállításnál (pl. hiányzó appId) a middleware 500-at ad, és nem engedi tovább a kérést. Eddig védelem nélkül átengedte.
+- A `VIKINGO_AUTH_SESSION_SECRET` környezeti változót a csomag most valóban beolvassa. A README eddig is ezt állította, de csak a `sessionSecret` opció működött.
+
+### Hozzáadva
+- Next 16 támogatás: a `vikingoAuth` a `proxy.ts`-ben is működik (Node runtime), a README ezt mutatja. A `middleware.ts` (Next 14–15, Edge) változatlanul működik. Végigpróbálva Next 14.2-n és 16.5-ön.
+- `Session.token`: a szerver tokenje, amiből a munkamenet készült.
+
+### Migráció
+A frissítés után a meglévő sütik érvénytelenek (a formátumuk megváltozott), ezért minden felhasználónak **egyszer újra be kell lépnie**. Ez a Google-fiókkal egy kattintás. Kódváltozás nem kell; `^0.8`–`^0.12`-ről: `npm i @vikingokft/auth-client@^0.13.0`, majd deploy.
+
+
 ## [0.12.1] - 2026-12-13
 
 ### Biztonság

@@ -49,7 +49,7 @@ no session cookie?
   packSession (HS256, derived key) ──▶ httpOnly cookie ✓
 
 Subsequent requests:
-  middleware ──unpackSession (HMAC verify) ───▶ session valid?
+  middleware ──unpackSession (HMAC + szerver-JWT RS256 verify) ───▶ session valid?
               ───── periodikus /sync (300s) ──▶ /sync ──▶ {active|suspended|deleted}
 ```
 
@@ -60,9 +60,9 @@ Subsequent requests:
 | JWT típus | Algoritmus | Kibocsátó | Cél |
 |---|---|---|---|
 | **Auth-server JWT** | RS256 | `vikingoauth.hu` | A `/token` endpoint adja vissza. Aszimmetrikus — kliensek csak verifikálni tudják (JWKS), kibocsátani nem. Audience = `app_id`. |
-| **Session cookie JWT** | HS256 | a kliens app maga | HttpOnly Secure SameSite=Lax cookie. Saját HMAC kulcs (derived `appId`-ből vagy `clientSecret`-ből vagy explicit `sessionSecret`-ből). |
+| **Session cookie JWT** | HS256 | a kliens app maga | HttpOnly Secure SameSite=Lax cookie. Tartalma: a szerver-JWT (`t`) + utolsó sync (`s`). A HMAC kulcs titok nélkül az `appId`-ből jön, ezért ÖNMAGÁBAN NEM véd; a valódi védelem a benne lévő szerver-JWT kérésenkénti RS256-ellenőrzése (v0.13.0+). |
 
-A flow: Google → szerver-JWT (RS256) → kliens újra-csomagol HS256-tal session cookie-ba. Így nem kell minden requestnél a szervert hívni; a kliens offline tudja verifikálni a sessiont.
+A flow: Google → szerver-JWT (RS256) → a kliens a sütibe csomagolja, és minden kérésnél a gyorsítótárazott JWKS-sel ellenőrzi (nincs szerverhívás kérésenként, csak ritka JWKS-lekérés).
 
 ---
 
@@ -76,7 +76,7 @@ src/
     types.ts                  AuthedUser, TokenResponse, SyncResponse, Session
     verify.ts                 verifyAuthJwt (remote JWKS + jose jwtVerify)
     api.ts                    exchangeCodeForToken, syncUserStatus, buildAuthorizeUrl
-    session.ts                packSession/unpackSession (HS256), HKDF-derived key from clientSecret OR appId
+    session.ts                packSession/unpackSession: HS256 wrapper a szerver-JWT körül, unpackkor verifyAuthJwt
   next/
     index.ts                  public re-export
     middleware.ts             vikingoAuth() — NextRequest → NextResponse, lazy config resolution
@@ -113,7 +113,7 @@ A config **lazy** — csak az első request-kor resolválódik (modulbetöltésk
 `clientSecret` **opcionális**. Ha nincs:
 - A `/token` és `/sync` requestek nem küldenek `client_secret` mezőt
 - A szerver csak az `app_id` és callback URL match-et nézi
-- A session cookie aláíró kulcs `appId`-ből deriválódik HKDF-SHA256-tal
+- A session cookie aláíró kulcs `appId`-ből deriválódik HKDF-SHA256-tal. **Ez nyilvános adatból jön, tehát nem titok**: a süti valódiságát a benne hordozott szerver-JWT RS256-ellenőrzése adja (v0.13.0). 0.12.1-ig ez hiányzott, és a süti belépés nélkül hamisítható volt (2026-12-13).
 
 **Védelmi rétegek a public model-ben**:
 1. Workspace SSO (Google csak vikingo Workspace user-eket enged)
@@ -172,7 +172,9 @@ A consumer repók `.github/dependabot.yml` config-ja csoportba szedi a `@vikingo
 
 6. **Backwards compat**: `clientSecret` opció megmaradt. Ha valaki külső appot köt be (nem belső), tudja használni a hagyományos secret-es flow-t.
 
-7. **Middleware file location (Next.js gotcha)**: ha a consumer app `src/app/` vagy `src/pages/` struktúrát használ, a middleware-t **`src/middleware.ts`**-be kell tenni. A repo gyökerében lévő `middleware.ts`-t a Next.js build **csendben kihagyja** — nincs error, a build zöld, csak a `.next/server/middleware-manifest.json` `"middleware": {}`-t tartalmaz, és a deploy SSO nélkül megy ki. Ha `src/` nincs a projektben, akkor a gyökérbe kell. Diagnosztika: nézd meg a build után a `middleware-manifest.json`-t.
+8. **Soha ne bízz a süti tartalmában a szerver-JWT ellenőrzése nélkül** (2026-12-13): a 0.12.1-ig a süti a user adatait a nyilvános appId-ből származó kulccsal aláírva tárolta, így bárki tetszőleges e-maillel belépés nélkül bejutott minden titok nélküli appba, és a jövőbeli `lastSyncedAt` a /sync-et is kikapcsolta. Az `unpackSession` ezért a sütiben lévő szerver-JWT-t minden kérésnél ellenőrzi, és a jövőbeli sync-időt eldobja. Új session-mezőt csak úgy vezess be, hogy a szerver aláírt tokenjéből jöjjön, ne a kliens HMAC-jából. Hibás beállításnál a middleware zár (500), nem enged át.
+
+7. **Middleware file location (Next.js gotcha)**: ha a consumer app `src/app/` vagy `src/pages/` struktúrát használ, a middleware-t (Next 16-ban `proxy.ts`) **`src/`**-be kell tenni. A repo gyökerében lévő `middleware.ts`-t a Next.js build **csendben kihagyja** — nincs error, a build zöld, csak a `.next/server/middleware-manifest.json` `"middleware": {}`-t tartalmaz, és a deploy SSO nélkül megy ki. Ha `src/` nincs a projektben, akkor a gyökérbe kell. Diagnosztika: nézd meg a build után a `middleware-manifest.json`-t.
 
 ---
 
