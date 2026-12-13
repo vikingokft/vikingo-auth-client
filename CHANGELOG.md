@@ -2,8 +2,13 @@
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-13
+
 ### Biztonság
-- Függőségek frissítése a Dependabot-riasztások miatt (49 nyitott riasztás, mind fejlesztői függőségben). Fejlesztői: `next` `^16.5.1`, `vitest` `^5.1.2`, `typescript` `^7.0.2`. Futásidejű: `jose` `^6.3.1`. A lefordított `dist` (JS és `.d.ts`) azonos az előzővel, a `next` peer dependency továbbra is `>=14.0.0`, a régi Next-verziós appok ugyanúgy használhatják.
+- A CLI a böngészőt shell nélkül nyitja meg (`spawn`, argumentumként átadott URL), így az URL-ben lévő idézőjel vagy `&` nem futhat parancsként (CodeQL `js/shell-command-constructed-from-input`). Windowson `rundll32 url.dll,FileProtocolHandler` a `start` helyett.
+- A Kincstár-cím végéről a perjeleket ciklus vágja le a `/\/+$/` regex helyett, ami hosszú bemeneten négyzetes ideig futott (CodeQL `js/polynomial-redos`).
+- A CI workflow csak olvasási jogot kap (`permissions: contents: read`).
+- Függőségek frissítése a Dependabot-riasztások miatt (49 nyitott riasztás, mind fejlesztői függőségben). Fejlesztői: `next` `^16.5.1`, `vitest` `^5.1.2`, `typescript` `^7.0.2`. Futásidejű: `jose` `^6.3.1`. A frissítés önmagában nem változtatta meg a lefordított kódot (JS és `.d.ts`), a `next` peer dependency továbbra is `>=14.0.0`, a régi Next-verziós appok ugyanúgy használhatják.
 
 ## [0.12.0] - 2026-11-28
 
