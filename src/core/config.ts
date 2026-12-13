@@ -70,7 +70,9 @@ export function resolveConfig(cfg: AuthConfig) {
     clientSecret: resolveClientSecret(cfg),
     authServer: cfg.authServer ?? AUTH_SERVER_BASE,
     issuer: cfg.authServer ?? AUTH_SERVER_ISSUER,
-    sessionSecret: cfg.sessionSecret,
+    sessionSecret:
+      cfg.sessionSecret ??
+      (typeof process !== 'undefined' && process.env ? process.env.VIKINGO_AUTH_SESSION_SECRET : undefined),
     sessionCookieName: cfg.sessionCookieName ?? 'vikingo_auth',
     syncIntervalSeconds: cfg.syncIntervalSeconds ?? 300,
     failClosedOnSyncError: cfg.failClosedOnSyncError ?? false,

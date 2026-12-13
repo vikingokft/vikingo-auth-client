@@ -45,11 +45,16 @@ VIKINGO_AUTH_APP_ID=my-app
 Opcionális (csak akkor add meg, ha tényleg külön akarod kezelni):
 
 - `VIKINGO_AUTH_CLIENT_SECRET` — extra auth réteg a Worker felé. v0.4.0+ óta nem kötelező.
-- `VIKINGO_AUTH_SESSION_SECRET` — felülírja a derived session-aláíró kulcsot.
+- `VIKINGO_AUTH_SESSION_SECRET` — felülírja a derived session-aláíró kulcsot (v0.13.0 előtt ezt a változót a csomag nem olvasta be, csak a `sessionSecret` opciót).
 
-### 3. `middleware.ts` — `src/middleware.ts` ha `src/`-struktúrát használsz, VAGY a repo gyökerében
+> **Biztonság (v0.13.0+)**: a session-süti a szerver RS256-tal aláírt tokenjét hordozza, és a csomag minden kérésnél ellenőrzi a szerver nyilvános kulcsával (JWKS). Ezért titok nélkül sem hamisítható. A v0.12.1-ig terjedő verziókban titok nélkül a süti kulcsa a nyilvános app-azonosítóból jött, és bárki belépés nélkül készíthetett érvényes sütit: **frissíts 0.13.0-ra**.
 
-> **Fontos**: ha Next.js `src/app/` vagy `src/pages/` struktúrát használsz, a `middleware.ts` **kötelezően** a `src/`-ben legyen. A gyökérbe tett `middleware.ts`-t a Next.js build csendben kihagyja (üres `middleware-manifest.json`) és az SSO nem fog aktiválódni, hiba nélkül.
+### 3. `proxy.ts` (Next 16) vagy `middleware.ts` (Next 14–15)
+
+A Next 16-ban a fájl neve `proxy.ts` (a `middleware.ts` még működik, de elavult, a build figyelmeztet). A tartalom mindkettőben ugyanaz, a csomag mindkét néven és mindkét futtatókörnyezetben (Node, Edge) működik.
+
+
+> **Fontos**: ha Next.js `src/app/` vagy `src/pages/` struktúrát használsz, a fájl (`proxy.ts` / `middleware.ts`) **kötelezően** a `src/`-ben legyen. A gyökérbe tett fájlt a Next.js build csendben kihagyja (üres `middleware-manifest.json`) és az SSO nem fog aktiválódni, hiba nélkül.
 
 ```ts
 import { vikingoAuth } from '@vikingokft/auth-client/next'
@@ -245,8 +250,11 @@ no session cookie?
        └─▶ POST /token (code + client_secret) ──▶ return JWT + user
                                                      │
                                                      ▼
-  set session cookie ◀─ pack user into session JWT ──┘
+  set session cookie ◀─ wrap the server JWT ─────────┘
   redirect to original URL
+
+minden kérésnél: süti HMAC ✓ + a benne lévő szerver-JWT RS256 ✓ (JWKS)
+5 percenként: POST /sync (letiltott / törölt user → kijelentkeztetés)
 ```
 
 ## Scriptek

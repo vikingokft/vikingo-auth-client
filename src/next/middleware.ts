@@ -160,7 +160,7 @@ export function vikingoAuth(options: VikingoAuthOptions) {
     try {
       const token = await exchangeCodeForToken(config, code)
       const verified = await verifyAuthJwt(token.access_token, config)
-      const session = { ...verified, lastSyncedAt: Date.now() }
+      const session = { ...verified, token: token.access_token, lastSyncedAt: Date.now() }
       const packed = await packSession(session, config)
 
       const dest = new URL(returnTo.startsWith('/') ? returnTo : '/', originOf(req))
@@ -211,7 +211,7 @@ export function vikingoAuth(options: VikingoAuthOptions) {
         console.warn('[vikingo-auth] invite-callback rejected: not a guest token')
         return NextResponse.redirect(new URL(loginPath, originOf(req)))
       }
-      const session = { ...verified, lastSyncedAt: Date.now() }
+      const session = { ...verified, token: token.access_token, lastSyncedAt: Date.now() }
       const packed = await packSession(session, config)
 
       const dest = new URL('/', originOf(req))
@@ -255,8 +255,9 @@ export function vikingoAuth(options: VikingoAuthOptions) {
     try {
       config = getConfig()
     } catch (err) {
+      // Hibás beállításnál zárunk: inkább ne működjön az app, mint hogy bárkit beengedjen.
       console.error('[vikingo-auth] config error:', err)
-      return NextResponse.next()
+      return new NextResponse('Auth configuration error', { status: 500 })
     }
 
     const cookie = req.cookies.get(config.sessionCookieName)?.value
