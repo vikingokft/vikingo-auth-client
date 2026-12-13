@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { exec } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { buildAuthorizeUrl, exchangeCodeForToken, syncUserStatus } from '../core/api'
 import { resolveConfig, type AuthConfig } from '../core/config'
 import { verifyAuthJwt } from '../core/verify'
@@ -39,14 +39,17 @@ async function writeCache(path: string, state: AuthState): Promise<void> {
   await writeFile(path, JSON.stringify(state, null, 2), { mode: 0o600 })
 }
 
+// Shell nélkül, argumentumként adjuk át az URL-t, így a benne lévő idézőjel vagy `&` nem lehet parancs.
 function openBrowser(url: string): void {
-  const cmd =
+  const [cmd, args] =
     process.platform === 'darwin'
-      ? `open "${url}"`
+      ? ['open', [url]]
       : process.platform === 'win32'
-        ? `start "" "${url}"`
-        : `xdg-open "${url}"`
-  exec(cmd, () => {})
+        ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+        : ['xdg-open', [url]]
+  const child = spawn(cmd, args, { stdio: 'ignore', detached: true })
+  child.on('error', () => {})
+  child.unref()
 }
 
 const CALLBACK_TIMEOUT_MS = 5 * 60 * 1000 // 5 minutes — user has this long to complete Google login

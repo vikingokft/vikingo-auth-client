@@ -2,16 +2,19 @@
 
 Ez a dokumentum pontosan leírja, hogyan köss be egy **belső vikingo eszközt** a `vikingoauth.hu` központi SSO-hoz. Két forgatókönyv: (1) **meglévő** app migrálása, (2) **új** projekt induláskor.
 
-> **v0.4.0 óta**: Vercel-en **0 per-project env var** kell. A `NODE_AUTH_TOKEN` pedig Vercel Team Shared env-ből jön (1x setup minden projektre érvényes).
+> **v0.5.1 óta**: a csomag **public npm**-en van (`@vikingokft/auth-client`, `registry.npmjs.org`). Nincs `.npmrc`, nincs `NODE_AUTH_TOKEN`, nincs GitHub PAT. `npm install @vikingokft/auth-client` simán működik bárhonnan.
+>
+> **v0.4.0 óta**: a `client_secret` opcionális (public client model). Vercel-en **0 per-project env var** kell — `VIKINGO_AUTH_APP_ID` is auto-detect-elt a `VERCEL_GIT_REPO_SLUG`-ból.
+>
+> **v0.8.0 óta**: ha akarod, az app az első request-en automatikusan regisztrálódik a worker registry-jébe. Lásd lent: "Auto-register" lépés.
 
-Minden migráció ugyanarra az 4 lépésre épül:
+Minden migráció **3 lépésre** épül:
 
-1. **Regisztráld az appot** a szerveren (callback URLs)
-2. **Adj hozzá `.npmrc`**-t a GitHub Packages-hez (git-be commitolva)
-3. **Telepítsd a `@vikingokft/auth-client` csomagot**
-4. **Készíts `middleware.ts`-t** a megfelelő runtime-hoz (Next.js / Vercel edge / CLI)
+1. **Regisztráld az appot** a szerveren (callback URLs) — VAGY engedd, hogy auto-register intézze.
+2. **Telepítsd a `@vikingokft/auth-client` csomagot** (`npm install`, plain).
+3. **Készíts `middleware.ts`-t** a megfelelő runtime-hoz (Next.js / Vercel edge / CLI).
 
-Vercel-en **nem kell semmit beállítani per project** (a Team-level `NODE_AUTH_TOKEN`-en kívül, ami már létezik).
+Vercel-en **nem kell semmit beállítani per project**.
 
 ---
 
@@ -30,7 +33,21 @@ Ha nem vagy biztos: `next` = van `next.config.js`; `edge` = `vercel.json`-ban st
 
 ## 1. App regisztráció a szerveren
 
-Ezt **minden egyes appnál egyszer** kell megtenni. A `REGISTRATION_TOKEN` a `vikingo-auth-server/.secrets/registration-token.txt` fájlban van a gépeden.
+**Két opció**:
+
+### 1.A Auto-register (ajánlott v0.8.0+ óta)
+
+Tegyél egy `VIKINGO_AUTH_REGISTRATION_TOKEN` env vart a Vercel projektedhez (vagy team szinten). Az értéke a worker `REGISTRATION_TOKEN` secretje (lásd `vikingo-auth-server/.secrets/registration-token.txt`).
+
+```bash
+vercel env add VIKINGO_AUTH_REGISTRATION_TOKEN production
+```
+
+Az első request után az app automatikusan megjelenik a worker registry-jében (`/admin/apps` UI-on), `app_id`-vel a `VERCEL_GIT_REPO_SLUG`-ból, callback URL-lel a `VERCEL_PROJECT_PRODUCTION_URL`-ből. Idempotens — meglévő entry-t nem ír felül.
+
+**Csak production environmentben fut** (`VERCEL_ENV === 'production'`), preview deploy-ok nem írnak a registry-be.
+
+### 1.B Kézi regisztráció (curl)
 
 ```bash
 REGISTRATION_TOKEN=$(cat ~/Documents/Github/vikingo-auth-server/.secrets/registration-token.txt)
@@ -47,7 +64,9 @@ curl -X POST https://vikingoauth.hu/register \
   }'
 ```
 
-A válaszban kapott `client_secret`-re **a v0.4.0-ban nincs szükség** (public client model). A regisztráció maga viszont kötelező — ettől tudja a szerver, hogy az `app_id` létezik és melyik callback URLs-re küldhet code-ot.
+VAGY a [vikingoauth.hu/admin/apps](https://vikingoauth.hu/admin/apps) felületen, "Új alkalmazás hozzáadása" gombbal.
+
+A válaszban kapott `client_secret`-re v0.4.0+ óta **nincs szükség** (public client model). A regisztráció maga viszont kell — ettől tudja a szerver, hogy az `app_id` létezik és melyik callback URLs-re küldhet code-ot.
 
 **app_id konvenció**: a repo nevével egyezzen. Lowercase, kötőjellel (`my-app-name`, nem `myAppName`). Max 64 karakter.
 
@@ -57,46 +76,24 @@ A válaszban kapott `client_secret`-re **a v0.4.0-ban nincs szükség** (public 
 
 ---
 
-## 2. `.npmrc` hozzáadása
-
-Ez a fájl a projekt gyökerébe kerül, és megmondja az npm-nek, hogy a `@vikingokft/*` scope-ot a GitHub Packages-ről töltse le.
+## 2. Csomag telepítése
 
 ```bash
-# a projekt gyökerében
-cat > .npmrc <<'EOF'
-@vikingokft:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
-EOF
+npm install @vikingokft/auth-client
 ```
 
-**Fontos**: ez nem tartalmaz titkos tokent, csak a `${NODE_AUTH_TOKEN}` placeholder-t. A tényleges token környezeti változóként adódik hozzá.
-
-A `.gitignore`-ban **ne** legyen benne a `.npmrc` — szándékosan commitoljuk. Nincs benne titok.
+Public npm registry, nincs `.npmrc`, nincs auth token. Bárhonnan, bármilyen környezetből telepíthető.
 
 ---
 
-## 3. Csomag telepítése
+## 3. `middleware.ts` — a runtime-nak megfelelően
 
-```bash
-NODE_AUTH_TOKEN=$(gh auth token) npm install @vikingokft/auth-client
-```
+### 3.a Next.js 14+ (App Router)
 
-Egyszer futtatod, utána a `package.json`-ba bekerül. Legközelebb, ha valaki `npm install`-t fut a projektben, csak annyit kell tegyen:
-
-```bash
-NODE_AUTH_TOKEN=$(gh auth token) npm install
-```
-
----
-
-## 4. `middleware.ts` — a runtime-nak megfelelően
-
-### 4.a Next.js 14+ (App Router)
-
-Helyezd a projekt gyökerébe (NEM a `src/` alá, akkor sem ha van `src/app/`).
+**Hova tedd**: ha a projekt használ `src/` mappát (`src/app/` vagy `src/pages/`), akkor **`src/middleware.ts`**. Ha nincs `src/`, akkor a repo gyökerében `middleware.ts`. Rossz helyen a build csendben kihagyja.
 
 ```ts
-// middleware.ts
+// src/middleware.ts (vagy ./middleware.ts ha nincs src/)
 import { vikingoAuth } from '@vikingokft/auth-client/next'
 
 export default vikingoAuth({
@@ -116,7 +113,7 @@ A csomag automatikusan veszi a `VIKINGO_AUTH_CLIENT_SECRET` env-et, és Vercel-e
 
 **Tipp**: ha van publikus API endpoint (pl. webhook-fogadó), add a `publicPaths`-be a prefix-ét.
 
-### 4.b Vercel edge (Next.js nélküli)
+### 3.b Vercel edge (Next.js nélküli)
 
 Szintén a projekt gyökerébe.
 
@@ -135,7 +132,7 @@ export default vikingoEdgeAuth({
 
 A `matcher`-ben manuálisan fel kell sorolni a static fájlokat, amiket nem akarsz védetté tenni (Vercel generic middleware nem tudja az ` _next`-et úgy kezelni, mint a Next.js).
 
-### 4.c Node CLI (tsx, commander, stb.)
+### 3.c Node CLI (tsx, commander, stb.)
 
 Nincs `middleware.ts`. A CLI entry point elején:
 
@@ -164,7 +161,7 @@ Első futtatáskor **böngésző nyílik** → Google login → token mentődik 
 
 ---
 
-## 5. Env változók beállítása
+## 4. Env változók beállítása
 
 ### Helyi fejlesztés (`.env.local`)
 
@@ -177,34 +174,26 @@ EOF
 
 Helyben az `app_id`-t expliciten kell megadni, mert a `VERCEL_GIT_REPO_SLUG` env csak Vercel-en elérhető automatikusan.
 
-### Vercel — 1x setup a Team szinten
+### Vercel — per project: nulla env (alapeset)
 
-Ezt **csak egyszer** kell, minden projekt örökli. Vercel Dashboard → **Team Settings → Shared Environment Variables** → add:
+Új project bekötésekor **semmi** env változót nem kell beállítani. A middleware a runtime során automatikusan veszi a `VERCEL_GIT_REPO_SLUG`-ot mint `app_id`-t (vagy fallback a `VERCEL_PROJECT_PRODUCTION_URL` subdomainjére).
 
-- `NODE_AUTH_TOKEN` — GitHub PAT `read:packages` scope-pal (lásd alább)
+### Vercel — opcionális: auto-register (v0.8.0+)
 
-### Vercel — per project: nulla env
+Ha azt akarod, hogy a deploy első kérése automatikusan regisztrálja az app-ot a worker registry-jébe, állíts be EGY env vart team vagy project szinten:
 
-Új project bekötésekor **semmi** env változót nem kell beállítani. A middleware a runtime során automatikusan veszi a `VERCEL_GIT_REPO_SLUG`-ot mint `app_id`-t.
+- `VIKINGO_AUTH_REGISTRATION_TOKEN` — a worker `REGISTRATION_TOKEN` secretje (`vikingo-auth-server/.secrets/registration-token.txt`).
 
-### GitHub PAT (`NODE_AUTH_TOKEN`, csak 1x)
-
-Ha még nem hoztál létre egyet:
-
-1. https://github.com/settings/tokens/new
-2. **Note**: `Vercel GitHub Packages read`
-3. **Expiration**: `No expiration`
-4. **Select scopes**: `read:packages` **(csak ez)**
-5. **Generate token** → másold ki és tedd a Vercel Team Shared env-be mint `NODE_AUTH_TOKEN`
+A token a feladat elvégzése után el is távolítható: a /register csak akkor fut, ha még nincs entry — meglévő app-ra nem vesz igénybe registration token-t.
 
 ### Node CLI (nincs Vercel)
 
-A CLI felhasználóinak a gépén kell lennie csak az `app_id`:
-- `VIKINGO_AUTH_APP_ID` — a CLI neve, pl. `~/.zshrc`-ben exportálva
+A CLI felhasználóinak a gépén csak az `app_id`-t kell exportálni:
+- `VIKINGO_AUTH_APP_ID` — a CLI neve, pl. `~/.zshrc`-ben.
 
 ---
 
-## 6. Ellenőrzés
+## 5. Ellenőrzés
 
 Deploy után teszteld:
 
@@ -214,9 +203,10 @@ Deploy után teszteld:
 4. Cookie-k között: `vikingo_auth=eyJ...` (HttpOnly)
 
 Ha valami baj van:
-- **`500 Internal Server Error`** a buildnél → valószínűleg `NODE_AUTH_TOKEN` hiányzik Vercel-en, vagy rossz scope-ú
 - **`unknown_client` hiba** a loginnál → az `app_id` nem egyezik a regisztrálttal, vagy a callback URL nem szerepel a `callback_urls` listában
-- **404 callback-en** → a middleware nem fut (rossz `matcher` vagy `middleware.ts` nem a gyökérben van)
+- **Nincs SSO redirect / az app simán betöltődik auth nélkül** → a middleware nem fut. Ellenőrzés: build után nyisd meg `.next/server/middleware-manifest.json`-t; ha `"middleware": {}`, a Next.js kihagyta. Oka általában a middleware rossz helyen van:
+  - `src/`-struktúránál (`src/app/` vagy `src/pages/` létezik) → **`src/middleware.ts`** kell, nem a repo gyökerében lévő `middleware.ts`
+  - `src/` nélkül → a repo gyökerében legyen
 - **Redirect loop** → a `publicPaths` nem tartalmazza a `/auth/callback`-et (nem kell, a middleware automatikusan kezeli; ellenőrizd, hogy nem írod felül)
 
 ---
@@ -238,28 +228,23 @@ Ezt tettük a `circle-markdown-import`-tal — a régi `authScreen` HTML form m�
 ```bash
 cd /Users/nagybence/Documents/Github/<my-existing-app>
 
-# 1. Regisztráció (egyszer, lásd lépés 1. fent)
-curl -X POST https://vikingoauth.hu/register ...
+# 1. Regisztráció (kézi vagy auto-register a 1. lépés szerint)
 
-# 2. .npmrc
-cat > .npmrc <<'EOF'
-@vikingokft:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
-EOF
+# 2. Install (public npm, nincs .npmrc és nincs auth token)
+npm install @vikingokft/auth-client
 
-# 3. Install
-NODE_AUTH_TOKEN=$(gh auth token) npm install @vikingokft/auth-client
+# 3. middleware.ts a helyes helyre, a 3.a / 3.b / 3.c közül megfelelő minta
+#    - ha van src/app/ vagy src/pages/ → src/middleware.ts
+#    - ha nincs src/ → ./middleware.ts a repo gyökerében
 
-# 4. middleware.ts a gyökérbe, a 4.a/4.b/4.c közül megfelelő minta
+# 4. (Opcionális) .env.local + Vercel env
 
-# 5. .env.local + Vercel env változók
-
-# 6. Commit + push
-git add .npmrc middleware.ts package.json package-lock.json
+# 5. Commit + push
+git add middleware.ts src/middleware.ts package.json package-lock.json 2>/dev/null
 git commit -m "add Google Workspace SSO via @vikingokft/auth-client"
 git push
 
-# 7. Vercel auto-deploy, teszt
+# 6. Vercel auto-deploy, teszt
 ```
 
 ### Régi auth eltávolítása (később)
@@ -280,22 +265,22 @@ Amikor megbízol az SSO-ban és kiveszed a régi auth-ot:
 gh repo create my-new-tool --template vikingokft/vikingo-auth-template --private --clone
 cd my-new-tool
 
-# 1. Csak a regisztráció, .env.local, Vercel env — ezek appspecifikusak
-curl -X POST https://vikingoauth.hu/register ...
+# 1. (Opcionális) Kézi regisztráció — ha nem akarsz auto-registert
+# curl -X POST https://vikingoauth.hu/register ...
 
-# 2. .env.local létrehozás a kapott secrettel
+# 2. (Opcionális) .env.local helyi fejlesztéshez
 cat > .env.local <<EOF
 VIKINGO_AUTH_APP_ID=my-new-tool
-VIKINGO_AUTH_CLIENT_SECRET=<secret-from-step-1>
-VIKINGO_AUTH_SESSION_SECRET=$(openssl rand -hex 32)
 EOF
 
 # 3. Fejlesztés
-NODE_AUTH_TOKEN=$(gh auth token) npm install
+npm install
 npm run dev
 ```
 
-A template **már tartalmazza**: `.npmrc`-t, `middleware.ts`-t, `package.json`-ban a dependency-t, `AUTH.md` útmutatót, GitHub Actions workflow-t, Dependabot konfigot.
+Vercel-en deploy után az auto-register beállítja a registry-t (ha be van állítva a `VIKINGO_AUTH_REGISTRATION_TOKEN`).
+
+A template **már tartalmazza**: `middleware.ts`-t, `package.json`-ban a dependency-t, GitHub Actions workflow-t, Dependabot konfigot.
 
 ---
 
@@ -355,10 +340,6 @@ A `client_secret` opció továbbra is **támogatott** — ha külső appot köts
 ---
 
 ## Fontos megjegyzések
-
-### A `NODE_AUTH_TOKEN` egyetlen PAT lehet több projektnek
-
-Egy GitHub Personal Access Token `read:packages` scope-pal **minden `@vikingokft/*` csomaghoz** ad hozzáférést. Nem kell per-projekt PAT. Használd ugyanazt Vercel-en minden projektben.
 
 ### Callback URL-t kell frissíteni, ha változik a deploy URL
 

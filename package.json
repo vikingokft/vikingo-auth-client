@@ -1,7 +1,7 @@
 {
   "name": "@vikingokft/auth-client",
-  "version": "0.5.3",
-  "description": "Client library for vikingo-auth-server. Drop-in Google Workspace SSO for Next.js apps and Node CLIs.",
+  "version": "0.12.1",
+  "description": "Client library for vikingo-auth-server and the Kincstár. Drop-in Google Workspace SSO for Next.js apps and Node CLIs, plus member identity for Kincstár mini apps.",
   "type": "module",
   "sideEffects": false,
   "publishConfig": {
@@ -13,7 +13,11 @@
     "type": "git",
     "url": "https://github.com/vikingokft/vikingo-auth-client.git"
   },
-  "files": ["dist", "README.md", "CHANGELOG.md"],
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -32,6 +36,14 @@
     "./edge": {
       "types": "./dist/edge/index.d.ts",
       "import": "./dist/edge/index.js"
+    },
+    "./kincstar": {
+      "types": "./dist/kincstar/index.d.ts",
+      "import": "./dist/kincstar/index.js"
+    },
+    "./kincstar/core": {
+      "types": "./dist/kincstar/core.d.ts",
+      "import": "./dist/kincstar/core.js"
     }
   },
   "scripts": {
@@ -43,19 +55,21 @@
     "prepublishOnly": "npm run clean && npm run build"
   },
   "dependencies": {
-    "jose": "^6.2.2"
+    "jose": "^6.3.1"
   },
   "peerDependencies": {
     "next": ">=14.0.0"
   },
   "peerDependenciesMeta": {
-    "next": { "optional": true }
+    "next": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "@types/node": "^22.10.5",
-    "next": "^15.1.3",
-    "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "@types/node": "^22.20.8",
+    "next": "^16.5.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20"

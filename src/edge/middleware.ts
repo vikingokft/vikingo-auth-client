@@ -1,4 +1,4 @@
-import { buildAuthorizeUrl, exchangeCodeForToken, syncUserStatus } from '../core/api'
+import { autoRegisterApp, buildAuthorizeUrl, exchangeCodeForToken, syncUserStatus } from '../core/api'
 import {
   resolveConfig,
   STATE_COOKIE_MAX_AGE,
@@ -10,6 +10,37 @@ import { packSession, unpackSession } from '../core/session'
 import type { Session } from '../core/types'
 import { verifyAuthJwt } from '../core/verify'
 
+// Auto-register state — per-callback-URL cache. Lásd next/middleware.ts kommentje.
+const autoRegisterAttempts = new Map<string, Promise<void>>()
+
+function deriveRequestCallbackUrlEdge(req: Request, callbackPath: string): string {
+  const url = new URL(req.url)
+  const proto = req.headers.get('x-forwarded-proto') ?? url.protocol.replace(':', '')
+  const host = req.headers.get('host') ?? url.host
+  return `${proto}://${host}${callbackPath}`
+}
+
+function tryAutoRegisterEdge(config: ResolvedConfig, callbackUrl: string): void {
+  if (autoRegisterAttempts.has(callbackUrl)) return
+  const env = typeof process !== 'undefined' && process.env ? process.env : undefined
+  const token = env?.VIKINGO_AUTH_REGISTRATION_TOKEN
+  if (!token) return
+  if (env?.VERCEL_ENV && env.VERCEL_ENV !== 'production') return
+  const promise = autoRegisterApp(config, callbackUrl, token)
+    .then((res) => {
+      if (!res.alreadyRegistered) {
+        console.log(`[vikingo-auth] auto-registered app ${config.appId} (${callbackUrl})`)
+      } else if (res.callbackAdded) {
+        console.log(`[vikingo-auth] added new callback URL for ${config.appId}: ${callbackUrl}`)
+      }
+    })
+    .catch((err) => {
+      console.error('[vikingo-auth] auto-register failed (will retry):', err)
+      autoRegisterAttempts.delete(callbackUrl)
+    })
+  autoRegisterAttempts.set(callbackUrl, promise)
+}
+
 function randomNonce(): string {
   const bytes = new Uint8Array(16)
   crypto.getRandomValues(bytes)
@@ -20,6 +51,8 @@ export interface VikingoEdgeAuthOptions extends AuthConfig {
   callbackPath?: string
   loginPath?: string
   logoutPath?: string
+  /** Path used by the guest invite redemption flow. See next/middleware for full docs. */
+  inviteCallbackPath?: string
   publicPaths?: (string | RegExp)[]
 }
 
@@ -27,6 +60,7 @@ const DEFAULTS = {
   callbackPath: '/auth/callback',
   loginPath: '/auth/login',
   logoutPath: '/auth/logout',
+  inviteCallbackPath: '/auth/invite-callback',
 }
 
 function setCookie(
@@ -73,10 +107,17 @@ export function vikingoEdgeAuth(options: VikingoEdgeAuthOptions) {
   const callbackPath = options.callbackPath ?? DEFAULTS.callbackPath
   const loginPath = options.loginPath ?? DEFAULTS.loginPath
   const logoutPath = options.logoutPath ?? DEFAULTS.logoutPath
+  const inviteCallbackPath = options.inviteCallbackPath ?? DEFAULTS.inviteCallbackPath
   const publicPaths = options.publicPaths ?? []
 
   function isPublic(pathname: string): boolean {
-    if (pathname === callbackPath || pathname === loginPath || pathname === logoutPath) return true
+    if (
+      pathname === callbackPath ||
+      pathname === loginPath ||
+      pathname === logoutPath ||
+      pathname === inviteCallbackPath
+    )
+      return true
     for (const rule of publicPaths) {
       if (typeof rule === 'string' ? pathname.startsWith(rule) : rule.test(pathname)) return true
     }
@@ -148,12 +189,51 @@ export function vikingoEdgeAuth(options: VikingoEdgeAuthOptions) {
     return redirect(new URL('/', originOf(req)).toString(), headers)
   }
 
+  // Guest invite beváltás flow. Részletes magyarázat a next/middleware.ts-ben.
+  async function handleInviteCallback(req: Request, url: URL): Promise<Response> {
+    const config = getConfig()
+    const code = url.searchParams.get('code')
+    if (!code) {
+      console.warn('[vikingo-auth] invite-callback missing code')
+      return redirect(new URL(loginPath, originOf(req)).toString())
+    }
+    try {
+      const token = await exchangeCodeForToken(config, code)
+      const verified = await verifyAuthJwt(token.access_token, config)
+      if (!verified.guest) {
+        console.warn('[vikingo-auth] invite-callback rejected: not a guest token')
+        return redirect(new URL(loginPath, originOf(req)).toString())
+      }
+      const session: Session = { ...verified, lastSyncedAt: Date.now() }
+      const packed = await packSession(session, config)
+
+      const dest = new URL('/', originOf(req))
+      const headers = new Headers()
+      setCookie(headers, config.sessionCookieName, packed, {
+        maxAge: Math.max(60, session.exp - Math.floor(Date.now() / 1000)),
+      })
+      clearCookieHeader(headers, STATE_COOKIE_NAME)
+      return redirect(dest.toString(), headers)
+    } catch (err) {
+      console.error('[vikingo-auth] invite-callback error:', err)
+      return redirect(new URL(loginPath, originOf(req)).toString())
+    }
+  }
+
   return async function middleware(req: Request): Promise<Response | undefined> {
+    // Lazy auto-register — modul-szintű promise cache, fire-and-forget.
+    try {
+      tryAutoRegisterEdge(getConfig(), deriveRequestCallbackUrlEdge(req, callbackPath))
+    } catch {
+      // config error path lentebb kezeli
+    }
+
     const url = new URL(req.url)
     const { pathname } = url
 
     if (pathname === loginPath) return handleLogin(req, url)
     if (pathname === callbackPath) return handleCallback(req, url)
+    if (pathname === inviteCallbackPath) return handleInviteCallback(req, url)
     if (pathname === logoutPath) return handleLogout(req)
 
     if (isPublic(pathname)) return undefined
@@ -183,11 +263,13 @@ export function vikingoEdgeAuth(options: VikingoEdgeAuthOptions) {
       return redirect(loginUrl.toString(), headers)
     }
 
+    // /sync-et hívunk vendégekre is — a worker `guest_revoked` KV alapján kirúgja
+    // a sessiont, ha admin visszavonta. Az iat scoping a re-invite eseteket megoldja.
     const syncIntervalMs = config.syncIntervalSeconds * 1000
     const needsSync = !session.lastSyncedAt || Date.now() - session.lastSyncedAt > syncIntervalMs
     if (needsSync) {
       try {
-        const status = await syncUserStatus(config, session.sub)
+        const status = await syncUserStatus(config, session.sub, session.iat)
         if (status !== 'active') {
           const loginUrl = new URL(loginPath, originOf(req))
           loginUrl.searchParams.set('reason', status)
