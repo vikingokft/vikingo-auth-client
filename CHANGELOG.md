@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Biztonság
+- Fejlesztői függőségek frissítése a Dependabot-riasztások miatt (48 nyitott riasztás): `next` `^15.5.29`, `vitest` `^4.1.12` (benne a `vite`, `tinypool`, `@vitest/mocker`, `esbuild` javításai), `overrides`-szal `postcss` `^8.5.23` és `sharp` `^0.35.5` (a `next` 15 ezeket régi verzióra rögzíti). A közzétett csomagot nem érinti: futásidejű függősége továbbra is csak a `jose`, a `next` peer dependency maradt `>=14.0.0`.
+
 ## [0.12.0] - 2026-11-28
 
 ### Hozzáadva
