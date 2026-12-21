@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-21
+
 ### Javítva
 - **Az auto-register nem hal el időtúllépéssel.** A middleware a háttérben futó regisztrációt eddig senkire nem bízta, ezért a Vercel a válasz után lefagyasztotta a függvényt, és a hívás a következő ébredéskor `TimeoutError`-ral elhalt. Ez minden új példánynál megismétlődött: a Timerben 5 nap alatt 1208 `auto-register failed (will retry)` hibasor lett belőle, pedig a vikingoauth.hu 0,2 másodperc alatt válaszol. A `vikingoAuth` mostantól a második argumentumként kapott `NextFetchEvent` `waitUntil`-jával tartja életben a hívást. Ezt a Next.js a `middleware.ts`-ben és a Next 16 `proxy.ts`-ben is átadja, így kódváltozás nem kell. A `vikingoEdgeAuth` opcionális második argumentumként fogad egy `{ waitUntil }` kontextust (Vercel edge: a függvény 2. argumentuma; Cloudflare: a fetch-handler `ctx`-je).
 
