@@ -27,8 +27,9 @@ function deriveRequestCallbackUrl(req: NextRequest, callbackPath: string): strin
   return `${proto}://${host}${callbackPath}`
 }
 
-function tryAutoRegister(config: ResolvedConfig, callbackUrl: string): void {
-  if (autoRegisterAttempts.has(callbackUrl)) return
+function tryAutoRegister(config: ResolvedConfig, callbackUrl: string): Promise<void> | undefined {
+  const pending = autoRegisterAttempts.get(callbackUrl)
+  if (pending) return pending
   const env = typeof process !== 'undefined' && process.env ? process.env : undefined
   const token = env?.VIKINGO_AUTH_REGISTRATION_TOKEN
   if (!token) return
@@ -48,6 +49,12 @@ function tryAutoRegister(config: ResolvedConfig, callbackUrl: string): void {
       autoRegisterAttempts.delete(callbackUrl)
     })
   autoRegisterAttempts.set(callbackUrl, promise)
+  return promise
+}
+
+/** A Next.js `NextFetchEvent`-ből (a middleware / proxy második argumentuma) csak a `waitUntil` kell. */
+export interface WaitUntilContext {
+  waitUntil(promise: Promise<unknown>): void
 }
 
 function randomNonce(): string {
@@ -232,11 +239,14 @@ export function vikingoAuth(options: VikingoAuthOptions) {
     }
   }
 
-  return async function middleware(req: NextRequest): Promise<NextResponse> {
-    // Lazy auto-register — fire-and-forget. Modul-szintű promise-ban cache-eljük,
+  return async function middleware(req: NextRequest, event?: WaitUntilContext): Promise<NextResponse> {
+    // Lazy auto-register — a kérést nem várakoztatja. Modul-szintű promise-ban cache-eljük,
     // így worker élettartamára egyszer fut. Hiba esetén a következő request újrapróbálja.
+    // A `waitUntil` nélkül a Vercel a válasz után lefagyasztja a függvényt, a háttérhívás
+    // félbemarad, és a következő ébredéskor időtúllépéssel hal el.
     try {
-      tryAutoRegister(getConfig(), deriveRequestCallbackUrl(req, callbackPath))
+      const promise = tryAutoRegister(getConfig(), deriveRequestCallbackUrl(req, callbackPath))
+      if (promise) event?.waitUntil(promise)
     } catch {
       // getConfig() throw-olhat ha appId nincs feloldva — lentebb a normál config error path
       // úgyis kezeli, itt csendben elnyomjuk hogy ne blokkolja a request-et.

@@ -90,7 +90,7 @@ Ez azt jelenti, hogy **custom domain alias-ok automatikusan beregisztrálódnak*
 
 **Csak production environmentben fut** (`VERCEL_ENV === 'production'` vagy `VERCEL_ENV` nincs beállítva); preview/development deploy-ok nem írnak a registry-be.
 
-Az auto-register **fire-and-forget**: a request-feldolgozást nem blokkolja, hibákat csak `console.error`-ral logolja. Per-host idempotens — minden külön host pontosan egy register-attempt-et kap a worker élettartama alatt.
+Az auto-register a request-feldolgozást nem blokkolja, hibákat csak `console.error`-ral logolja. Per-host idempotens — minden külön host pontosan egy register-attempt-et kap a worker élettartama alatt. A háttérhívást a futtatókörnyezet `waitUntil`-ja tartja életben a válasz után (v0.13.1+): a `vikingoAuth` ezt a Next.js-től kapja meg, a `vikingoEdgeAuth`-nak add át második argumentumként (`middleware(req, ctx)`), különben a hívás félbeszakadhat.
 
 Ha nem akarsz auto-register-t, hagyd ki a env var-t — a viselkedés változatlan (kézi `curl /register` vagy admin UI form).
 

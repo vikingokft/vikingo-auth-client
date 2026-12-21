@@ -20,8 +20,9 @@ function deriveRequestCallbackUrlEdge(req: Request, callbackPath: string): strin
   return `${proto}://${host}${callbackPath}`
 }
 
-function tryAutoRegisterEdge(config: ResolvedConfig, callbackUrl: string): void {
-  if (autoRegisterAttempts.has(callbackUrl)) return
+function tryAutoRegisterEdge(config: ResolvedConfig, callbackUrl: string): Promise<void> | undefined {
+  const pending = autoRegisterAttempts.get(callbackUrl)
+  if (pending) return pending
   const env = typeof process !== 'undefined' && process.env ? process.env : undefined
   const token = env?.VIKINGO_AUTH_REGISTRATION_TOKEN
   if (!token) return
@@ -39,6 +40,7 @@ function tryAutoRegisterEdge(config: ResolvedConfig, callbackUrl: string): void 
       autoRegisterAttempts.delete(callbackUrl)
     })
   autoRegisterAttempts.set(callbackUrl, promise)
+  return promise
 }
 
 function randomNonce(): string {
@@ -220,10 +222,16 @@ export function vikingoEdgeAuth(options: VikingoEdgeAuthOptions) {
     }
   }
 
-  return async function middleware(req: Request): Promise<Response | undefined> {
-    // Lazy auto-register — modul-szintű promise cache, fire-and-forget.
+  return async function middleware(
+    req: Request,
+    ctx?: { waitUntil(promise: Promise<unknown>): void },
+  ): Promise<Response | undefined> {
+    // Lazy auto-register — modul-szintű promise cache, a kérést nem várakoztatja. A `ctx.waitUntil`
+    // (Vercel edge: a függvény 2. argumentuma; Cloudflare: a fetch-handler `ctx`-je) tartja életben
+    // a háttérhívást a válasz után; nélküle a futtatókörnyezet félbeszakíthatja.
     try {
-      tryAutoRegisterEdge(getConfig(), deriveRequestCallbackUrlEdge(req, callbackPath))
+      const promise = tryAutoRegisterEdge(getConfig(), deriveRequestCallbackUrlEdge(req, callbackPath))
+      if (promise) ctx?.waitUntil(promise)
     } catch {
       // config error path lentebb kezeli
     }
